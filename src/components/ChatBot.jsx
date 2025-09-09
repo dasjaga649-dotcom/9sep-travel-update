@@ -484,7 +484,7 @@ export default function ChatBot({
                         )
                       })()}
 
-                      <div className="result-grid">
+                      <div ref={gridRef} className="result-grid">
                         {m.results
                           ?.filter((r) => { const a = (m.results||[]); const s = new Set(a.map((x)=> (x.type||'').toLowerCase().includes('eatery')?'eatery': (x.type||'').toLowerCase().includes('product')?'attraction_product': (x.type||'').toLowerCase().includes('attraction')?'attraction': null).filter(Boolean)); const showType = s.has('eatery') && s.has('attraction') && s.has('attraction_product'); return showType ? (resFilter.type === 'all' ? true : (r.type || '').toLowerCase().includes(resFilter.type)) : true })
                           ?.filter((r) => { const has = (m.results||[]).some((x)=> parseFloat(x.rating || '0') > 0); return has ? (parseFloat(r.rating || '0') >= resFilter.minRating) : true })
