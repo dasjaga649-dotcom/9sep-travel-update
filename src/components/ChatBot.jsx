@@ -41,6 +41,69 @@ async function postChat({ sessionId, userPrompt }) {
   return data
 }
 
+function escapeHtml(str = '') {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function markdownToHtml(md = '') {
+  const escaped = escapeHtml(md)
+  const withCode = escaped.replace(/`([^`]+)`/g, '<code>$1</code>')
+  const withBold = withCode.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+  const withItal = withBold.replace(/(^|\s)\*([^*]+)\*(?=\s|$)/g, '$1<em>$2</em>')
+  const withLinks = withItal.replace(/\[([^\]]+)\]\((https?:[^\)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1<\/a>')
+  const lines = withLinks.split(/\n+/)
+  const listItems = []
+  let html = ''
+  for (const line of lines) {
+    if (/^\s*[-*]\s+/.test(line)) {
+      listItems.push(line.replace(/^\s*[-*]\s+/, ''))
+    } else {
+      if (listItems.length) {
+        html += '<ul>' + listItems.map((li) => `<li>${li}</li>`).join('') + '</ul>'
+        listItems.length = 0
+      }
+      if (line.trim()) html += `<p>${line}</p>`
+    }
+  }
+  if (listItems.length) {
+    html += '<ul>' + listItems.map((li) => `<li>${li}</li>`).join('') + '</ul>'
+  }
+  return html || `<p>${escaped}</p>`
+}
+
+function StarRow({ rating }) {
+  const baseId = React.useMemo(() => uid(), [])
+  const val = Math.max(0, Math.min(5, parseFloat(rating || '0') || 0))
+  const stars = []
+  for (let i = 0; i < 5; i++) {
+    const pct = Math.max(0, Math.min(1, val - i))
+    const id = `${baseId}-g${i}`
+    if (pct <= 0 || pct >= 1) {
+      stars.push(
+        <svg key={i} className="star" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 .587l3.668 7.431 8.2 1.193-5.934 5.787 1.401 8.168L12 18.896 4.665 23.166l1.401-8.168L.132 9.211l8.2-1.193z" fill={pct >= 1 ? '#f59e0b' : '#cbd5e1'} />
+        </svg>
+      )
+    } else {
+      stars.push(
+        <svg key={i} className="star" viewBox="0 0 24 24" aria-hidden="true">
+          <defs>
+            <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset={`${pct * 100}%`} stopColor="#f59e0b" />
+              <stop offset={`${pct * 100}%`} stopColor="#cbd5e1" />
+            </linearGradient>
+          </defs>
+          <path d="M12 .587l3.668 7.431 8.2 1.193-5.934 5.787 1.401 8.168L12 18.896 4.665 23.166l1.401-8.168L.132 9.211l8.2-1.193z" fill={`url(#${id})`} />
+        </svg>
+      )
+    }
+  }
+  return <div className="stars" aria-label={`Rating ${val.toFixed(1)} of 5`}>{stars}</div>
+}
+
 export default function ChatBot({
   botName = 'Husqy Ai',
   botAvatar = 'https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExeGNtbDkxdHFwMWVvN3ZoNjV4cXpieTM0a2U2a2Zld3hoaWIxd2dvOCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/S60CrN9iMxFlyp7uM8/giphy.gif',
@@ -222,6 +285,12 @@ export default function ChatBot({
         .chip:hover { background: var(--color-primary); color: #fff }
 
         .typing { display: inline-flex; gap: 6px; align-items: center }
+
+        .md p { margin: .25rem 0 }
+        .md ul { margin: .25rem 0 .25rem 1rem; padding: 0; }
+        .md li { margin: .1rem 0 }
+        .md code { background: #0f172a0d; padding: .1rem .3rem; border-radius: 4px; font-family: ui-monospace, Menlo, monospace }
+        .md a { color: var(--color-primary); text-decoration: underline }
         .dot { width: 6px; height: 6px; border-radius: 50%; background: #999; opacity: .8; animation: bounce 1s infinite }
         .dot:nth-child(2) { animation-delay: .15s }
         .dot:nth-child(3) { animation-delay: .3s }
@@ -241,18 +310,17 @@ export default function ChatBot({
         .rating-chip.active { border-color: var(--color-primary); color: var(--color-primary) }
 
         .result-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem }
-        .trip-card { position: relative; height: 220px; border-radius: 16px; overflow: hidden; background: #000 }
+        .trip-card { position: relative; height: 220px; border-radius: 16px; overflow: hidden; background: #000; cursor: default }
         .trip-img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(1) contrast(1.05) }
         .badge { position: absolute; top: .5rem; padding: .25rem .45rem; border-radius: 9999px; background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px) }
         .badge.rating { left: .5rem; display: inline-flex; align-items: center; gap: .25rem }
         .badge.type { right: .5rem }
         .badge.price { left: .5rem; bottom: .5rem; top: auto }
-        .overlay { position: absolute; inset: auto 0 0 0; padding: .75rem; background: linear-gradient(180deg, rgba(0,0,0,.0) 0%, rgba(0,0,0,.65) 45%, rgba(0,0,0,.85) 100%); color: #fff; transform: translateY(40%); transition: transform .2s ease }
+        .overlay { position: absolute; inset: auto 0 0 0; padding: .75rem; background: linear-gradient(180deg, rgba(0,0,0,.0) 0%, rgba(0,0,0,.65) 45%, rgba(0,0,0,.85) 100%); color: #fff; transform: translateY(55%); transition: transform .2s ease }
         .trip-card:hover .overlay { transform: translateY(0) }
         .overlay-title { font-weight: 700; font-size: .95rem }
-        .overlay-desc { font-size: .8rem; color: #e5e7eb; margin-top: .25rem; max-height: 3.6em; overflow: hidden }
-        .overlay-cta { margin-top: .5rem }
-        .overlay-cta .cta { background: #fff; color: var(--color-primary); border-color: #fff }
+        .overlay-desc { font-size: .8rem; color: #e5e7eb; margin-top: .25rem; max-height: 0; opacity: 0; overflow: hidden; transition: max-height .25s ease, opacity .25s ease }
+        .trip-card:hover .overlay-desc { max-height: 6.5em; opacity: 1 }
 
         .footer { border-top: 1px solid var(--color-light); background: var(--color-light) }
         .footer-top { padding: .5rem .75rem; }
@@ -331,7 +399,11 @@ export default function ChatBot({
                   )}
                   {m.type === 'text' && (
                     <div className={`bubble ${m.sender === 'user' ? 'user' : ''}`}>
-                      <div>{m.text}</div>
+                      {m.sender === 'bot' ? (
+                        <div className="md" dangerouslySetInnerHTML={{ __html: markdownToHtml(m.text) }} />
+                      ) : (
+                        <div>{m.text}</div>
+                      )}
                       {Array.isArray(m.quickReplies) && m.quickReplies.length > 0 && (
                         <div className="chipbar">
                           {m.quickReplies.map((q) => (
@@ -399,8 +471,8 @@ export default function ChatBot({
                                   <img src={r.image} alt={r.title} className="trip-img" onLoad={() => scrollToBottom(true)} />
                                 ) : <div className="trip-img" style={{ background: '#e5e7eb' }} />}
                                 <div className="badge rating">
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .587l3.668 7.431 8.2 1.193-5.934 5.787 1.401 8.168L12 18.896 4.665 23.166l1.401-8.168L.132 9.211l8.2-1.193z"/></svg>
-                                  <span>{Number.isFinite(rating) && rating > 0 ? rating.toFixed(1) : 'N/A'}</span>
+                                  <StarRow rating={rating} />
+                                  <span style={{ marginLeft: 6 }}>{Number.isFinite(rating) && rating > 0 ? rating.toFixed(1) : 'N/A'}</span>
                                 </div>
                                 <div className="badge type">{emblem}</div>
                                 {Number.isFinite(r.numericPrice) ? (
@@ -410,13 +482,6 @@ export default function ChatBot({
                                   <div className="overlay-title">{r.title}</div>
                                   {r.location ? <div className="overlay-desc">{r.location}</div> : null}
                                   {r.description ? <div className="overlay-desc">{r.description}</div> : null}
-                                  <div className="overlay-cta">
-                                    {r.link ? (
-                                      <a href={r.link} target="_blank" rel="noreferrer" className="cta">{r.ctaLabel || 'View'}</a>
-                                    ) : (
-                                      <button className="cta">{r.ctaLabel || 'View'}</button>
-                                    )}
-                                  </div>
                                 </div>
                               </div>
                             )
