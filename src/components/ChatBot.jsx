@@ -458,18 +458,9 @@ export default function ChatBot({
 
                       <div className="result-grid">
                         {m.results
-                          ?.filter((r) => (resFilter.type === 'all' ? true : (r.type || '').toLowerCase().includes(resFilter.type)))
-                          ?.filter((r) => (parseFloat(r.rating || '0') >= resFilter.minRating))
-                          ?.filter((r) => {
-                            const p = r.numericPrice
-                            if (resFilter.priceRange === 'all') return true
-                            if (!Number.isFinite(p)) return false
-                            if (resFilter.priceRange === 'lt2k') return p < 2000
-                            if (resFilter.priceRange === '2to5') return p >= 2000 && p <= 5000
-                            if (resFilter.priceRange === '5to10') return p > 5000 && p <= 10000
-                            if (resFilter.priceRange === 'gt10') return p > 10000
-                            return true
-                          })
+                          ?.filter((r) => { const a = (m.results||[]); const s = new Set(a.map((x)=> (x.type||'').toLowerCase().includes('eatery')?'eatery': (x.type||'').toLowerCase().includes('product')?'attraction_product': (x.type||'').toLowerCase().includes('attraction')?'attraction': null).filter(Boolean)); const showType = s.has('eatery') && s.has('attraction') && s.has('attraction_product'); return showType ? (resFilter.type === 'all' ? true : (r.type || '').toLowerCase().includes(resFilter.type)) : true })
+                          ?.filter((r) => { const has = (m.results||[]).some((x)=> parseFloat(x.rating || '0') > 0); return has ? (parseFloat(r.rating || '0') >= resFilter.minRating) : true })
+                          ?.filter((r) => { const has = (m.results||[]).some((x)=> Number.isFinite(x.numericPrice) || Number.isFinite(priceToNumber(x.price))); if (!has) return true; const p = Number.isFinite(r.numericPrice) ? r.numericPrice : priceToNumber(r.price); if (resFilter.priceRange === 'all') return true; if (!Number.isFinite(p)) return false; if (resFilter.priceRange === 'lt2k') return p < 2000; if (resFilter.priceRange === '2to5') return p >= 2000 && p <= 5000; if (resFilter.priceRange === '5to10') return p > 5000 && p <= 10000; if (resFilter.priceRange === 'gt10') return p > 10000; return true })
                           ?.map((r) => {
                             const rating = parseFloat(r.rating || '0')
                             const type = (r.type || '').toLowerCase()
