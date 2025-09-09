@@ -345,6 +345,11 @@ export default function ChatBot({
         .overlay-desc { font-size: .8rem; color: #e5e7eb; margin-top: .25rem; max-height: 0; opacity: 0; overflow: hidden; transition: max-height .25s ease, opacity .25s ease }
         .trip-card:hover .overlay-desc { max-height: 6.5em; opacity: 1 }
 
+        .pager { display: flex; align-items: center; gap: .5rem; justify-content: flex-end; padding: .5rem .25rem 0 }
+        .page-btn { background: transparent; border: none; color: var(--color-primary); padding: .2rem .4rem; border-radius: .4rem; cursor: pointer }
+        .page-btn.active { color: #0f172a; font-weight: 700; cursor: default }
+        .page-btn[disabled] { opacity: .4; cursor: not-allowed }
+
         .footer { border-top: 1px solid var(--color-light); background: var(--color-light) }
         .footer-top { padding: .5rem .75rem; }
         .suggest { font-size: .75rem; color: #6b7280; text-align: left }
