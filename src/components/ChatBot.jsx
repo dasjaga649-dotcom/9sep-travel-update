@@ -59,6 +59,7 @@ export default function ChatBot({
   const [typing, setTyping] = useState(false)
   const containerRef = useRef(null)
   const sessionIdRef = useRef(null)
+  const [resFilter, setResFilter] = useState({ type: 'all', minRating: 0 })
 
   useEffect(() => {
     sessionIdRef.current = getSessionId()
@@ -137,6 +138,8 @@ export default function ChatBot({
           rating: item.rating || '',
           image: Array.isArray(item.imagelinks) && item.imagelinks[0] ? item.imagelinks[0] : '',
           link: item.link || '',
+          description: item.description || '',
+          location: item.location?.name || '',
           ctaLabel: 'View',
         }))
         pushBotMessage({ type: 'results', results })
@@ -221,6 +224,26 @@ export default function ChatBot({
         .result-price { color: var(--color-primary); font-weight: 700; font-size: .9rem }
         .cta { background: ${ORANGE_ALT}; border: 1px solid ${ORANGE_ALT}; color: #fff; border-radius: 10px; padding: .25rem .6rem; font-size: .8rem }
         .cta:hover { background: ${ORANGE}; border-color: ${ORANGE} }
+
+        /* New compact card grid */
+        .result-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem }
+        .filter-chip { padding: .3rem .6rem; border-radius: 9999px; border: 1px solid var(--color-light); background: var(--color-white); color: #0f172a; font-size: .8rem; cursor: pointer }
+        .filter-chip.active { border-color: var(--color-primary); color: var(--color-primary); box-shadow: 0 0 0 .1rem rgba(17,146,238,.12) }
+        .rating-chip { padding: .3rem .6rem; border-radius: 9999px; border: 1px solid var(--color-light); background: var(--color-white); font-size: .8rem; cursor: pointer }
+        .rating-chip.active { border-color: var(--color-primary); color: var(--color-primary) }
+
+        .result-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem }
+        .trip-card { position: relative; height: 220px; border-radius: 16px; overflow: hidden; background: #000 }
+        .trip-img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(1) contrast(1.05) }
+        .badge { position: absolute; top: .5rem; padding: .25rem .45rem; border-radius: 9999px; background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px) }
+        .badge.rating { left: .5rem; display: inline-flex; align-items: center; gap: .25rem }
+        .badge.type { right: .5rem }
+        .overlay { position: absolute; inset: auto 0 0 0; padding: .75rem; background: linear-gradient(180deg, rgba(0,0,0,.0) 0%, rgba(0,0,0,.65) 45%, rgba(0,0,0,.85) 100%); color: #fff; transform: translateY(40%); transition: transform .2s ease }
+        .trip-card:hover .overlay { transform: translateY(0) }
+        .overlay-title { font-weight: 700; font-size: .95rem }
+        .overlay-desc { font-size: .8rem; color: #e5e7eb; margin-top: .25rem; max-height: 3.6em; overflow: hidden }
+        .overlay-cta { margin-top: .5rem }
+        .overlay-cta .cta { background: #fff; color: var(--color-primary); border-color: #fff }
 
         .footer { border-top: 1px solid var(--color-light); background: var(--color-light) }
         .footer-top { padding: .5rem .75rem; }
@@ -311,34 +334,54 @@ export default function ChatBot({
                   )}
                   {m.type === 'results' && (
                     <div className="bubble">
-                      <div className="row g-2">
-                        {m.results?.map((r) => (
-                          <div key={r.id} className="col-12">
-                            <div className="result-card">
-                              <div className="row g-0">
+                      <div className="result-toolbar">
+                        <div className="d-flex gap-2 flex-wrap">
+                          <button className={`filter-chip ${resFilter.type === 'all' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'all' }))}>All</button>
+                          <button className={`filter-chip ${resFilter.type === 'attraction' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'attraction' }))}>🏝️ Attraction</button>
+                          <button className={`filter-chip ${resFilter.type === 'attraction_product' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'attraction_product' }))}>🎁 Attraction Product</button>
+                          <button className={`filter-chip ${resFilter.type === 'eatery' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'eatery' }))}>🍽️ Eatery</button>
+                        </div>
+                        <div className="d-flex gap-2 ms-auto">
+                          <button className={`rating-chip ${resFilter.minRating === 0 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 0 }))}>All ratings</button>
+                          <button className={`rating-chip ${resFilter.minRating === 4 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4 }))}>4+</button>
+                          <button className={`rating-chip ${resFilter.minRating === 4.5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4.5 }))}>4.5+</button>
+                          <button className={`rating-chip ${resFilter.minRating === 5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 5 }))}>5</button>
+                        </div>
+                      </div>
+
+                      <div className="result-grid">
+                        {m.results
+                          ?.filter((r) => (resFilter.type === 'all' ? true : (r.type || '').toLowerCase().includes(resFilter.type)))
+                          ?.filter((r) => (parseFloat(r.rating || '0') >= resFilter.minRating))
+                          ?.map((r) => {
+                            const rating = parseFloat(r.rating || '0')
+                            const type = (r.type || '').toLowerCase()
+                            const emblem = type.includes('eatery') ? '🍽️' : type.includes('product') ? '🎁' : '🏝️'
+                            return (
+                              <div key={r.id} className="trip-card">
                                 {r.image ? (
-                                  <div className="col-4">
-                                    <img src={r.image} alt={r.title} className="img-fluid h-100 object-fit-cover" onLoad={() => scrollToBottom(true)} />
-                                  </div>
-                                ) : null}
-                                <div className={r.image ? 'col-8' : 'col-12'}>
-                                  <div className="p-2">
-                                    <div className="result-title">{r.title}</div>
-                                    {r.rating ? <div className="result-price mt-1">Rating: {r.rating}</div> : null}
-                                    {r.price ? <div className="result-price mt-1">{r.price}</div> : null}
-                                    <div className="mt-2">
-                                      {r.link ? (
-                                        <a href={r.link} target="_blank" rel="noreferrer" className="cta">{r.ctaLabel || 'View'}</a>
-                                      ) : (
-                                        <button className="cta">{r.ctaLabel || 'View'}</button>
-                                      )}
-                                    </div>
+                                  <img src={r.image} alt={r.title} className="trip-img" onLoad={() => scrollToBottom(true)} />
+                                ) : <div className="trip-img" style={{ background: '#e5e7eb' }} />}
+                                <div className="badge rating">
+                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .587l3.668 7.431 8.2 1.193-5.934 5.787 1.401 8.168L12 18.896 4.665 23.166l1.401-8.168L.132 9.211l8.2-1.193z"/></svg>
+                                  <span>{Number.isFinite(rating) && rating > 0 ? rating.toFixed(1) : 'N/A'}</span>
+                                </div>
+                                <div className="badge type">{emblem}</div>
+                                <div className="overlay">
+                                  <div className="overlay-title">{r.title}</div>
+                                  {r.location ? <div className="overlay-desc">{r.location}</div> : null}
+                                  {r.description ? <div className="overlay-desc">{r.description}</div> : null}
+                                  <div className="overlay-cta">
+                                    {r.link ? (
+                                      <a href={r.link} target="_blank" rel="noreferrer" className="cta">{r.ctaLabel || 'View'}</a>
+                                    ) : (
+                                      <button className="cta">{r.ctaLabel || 'View'}</button>
+                                    )}
                                   </div>
                                 </div>
                               </div>
-                            </div>
-                          </div>
-                        ))}
+                            )
+                          })}
                       </div>
                     </div>
                   )}
