@@ -8,6 +8,34 @@ function uid() {
   return Math.random().toString(36).slice(2, 9)
 }
 
+const STORAGE_KEY = 'chat_session_id'
+function getSessionId() {
+  try {
+    let id = localStorage.getItem(STORAGE_KEY)
+    if (!id) {
+      id = 'user_' + uid()
+      localStorage.setItem(STORAGE_KEY, id)
+    }
+    return id
+  } catch {
+    return 'user_' + uid()
+  }
+}
+
+async function postChat({ sessionId, userPrompt }) {
+  const endpoint = (import.meta?.env?.VITE_CHAT_API || '/api/chat')
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, userPrompt }),
+  })
+  if (!res.ok) throw new Error('Bad response')
+  const data = await res.json().catch(() => null)
+  if (data && typeof data.text === 'string') return data.text
+  if (typeof data === 'string') return data
+  return 'Sorry, I could not understand the server response.'
+}
+
 export default function ChatBot({
   botName = 'Husqy Ai',
   botAvatar = 'https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExeGNtbDkxdHFwMWVvN3ZoNjV4cXpieTM0a2U2a2Zld3hoaWIxd2dvOCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/S60CrN9iMxFlyp7uM8/giphy.gif',
@@ -32,6 +60,11 @@ export default function ChatBot({
   const [input, setInput] = useState('')
   const [typing, setTyping] = useState(false)
   const containerRef = useRef(null)
+  const sessionIdRef = useRef(null)
+
+  useEffect(() => {
+    sessionIdRef.current = getSessionId()
+  }, [])
 
   function scrollToBottom(smooth = false) {
     const el = containerRef.current
@@ -90,77 +123,20 @@ export default function ChatBot({
     setMessages((m) => [...m, msg])
   }
 
-  function simulateBotReply(text) {
+  async function sendToBackend(text) {
     setTyping(true)
-    const lower = text.toLowerCase()
-    setTimeout(() => {
-      if (lower.includes('flight') || lower.includes('book')) {
-        pushBotMessage({ type: 'text', text: 'Great! Here are some flight options for you:' })
-        pushBotMessage({
-          type: 'results',
-          results: [
-            {
-              id: uid(),
-              type: 'flight',
-              title: 'DEL → BOM · 28 Jan · 1 Stop',
-              price: '₹ 5,499',
-              image:
-                'https://images.unsplash.com/photo-1526779259212-939e64788e3c?w=800&q=60&auto=format&fit=crop',
-              ctaLabel: 'Book Now',
-            },
-            {
-              id: uid(),
-              type: 'flight',
-              title: 'BLR → GOI · 02 Feb · Non-Stop',
-              price: '₹ 3,999',
-              image:
-                'https://images.unsplash.com/photo-1523966211575-eb4a01e7dd51?w=800&q=60&auto=format&fit=crop',
-              ctaLabel: 'Book Now',
-            },
-          ],
-        })
-        pushBotMessage({
-          type: 'text',
-          text: 'Would you like me to refine results by date or price?',
-          quickReplies: ['Earliest', 'Cheapest', 'Direct Flights'],
-        })
-      } else if (lower.includes('hotel') || lower.includes('stay')) {
-        pushBotMessage({ type: 'text', text: 'Here are some hotels you might like:' })
-        pushBotMessage({
-          type: 'results',
-          results: [
-            {
-              id: uid(),
-              type: 'hotel',
-              title: 'Seaside Resort · Goa',
-              price: '₹ 2,499 / night',
-              image:
-                'https://images.unsplash.com/photo-1501117716987-c8e62f31b0d5?w=800&q=60&auto=format&fit=crop',
-              ctaLabel: 'Book Now',
-            },
-            {
-              id: uid(),
-              type: 'hotel',
-              title: 'City Lights Hotel · Mumbai',
-              price: '₹ 3,299 / night',
-              image:
-                'https://images.unsplash.com/photo-1496412705862-e0088f16f791?w=800&q=60&auto=format&fit=crop',
-              ctaLabel: 'Book Now',
-            },
-          ],
-        })
-        pushBotMessage({ type: 'text', text: 'Need different dates or location?', quickReplies: ['Change Dates', 'New City', 'More Filters'] })
-      } else if (lower.includes('cancel')) {
-        pushBotMessage({ type: 'text', text: "I can help with cancellations. What's your booking ID?" })
-      } else {
-        pushBotMessage({
-          type: 'text',
-          text: "I'm here to help with travel. Try: Book Flight, Find Hotels, or Cancel Ticket.",
-          quickReplies: ['Book Flight', 'Find Hotels', 'Cancel Ticket'],
-        })
-      }
+    try {
+      const reply = await postChat({ sessionId: sessionIdRef.current || getSessionId(), userPrompt: text })
+      pushBotMessage({ type: 'text', text: reply })
+    } catch (err) {
+      pushBotMessage({
+        type: 'text',
+        text: "I'm having trouble reaching the server right now. Please try again.",
+        quickReplies: ['Book Flight', 'Find Hotels', 'Cancel Ticket'],
+      })
+    } finally {
       setTyping(false)
-    }, 700)
+    }
   }
 
   function handleSend() {
@@ -169,12 +145,12 @@ export default function ChatBot({
     setInput('')
     pushUserMessage(text)
     if (onSend) onSend(text)
-    simulateBotReply(text)
+    sendToBackend(text)
   }
 
   function handleChipClick(label) {
     pushUserMessage(label)
-    simulateBotReply(label)
+    sendToBackend(label)
   }
 
   function handleKeyDown(e) {
