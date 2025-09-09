@@ -415,28 +415,46 @@ export default function ChatBot({
                   )}
                   {m.type === 'results' && (
                     <div className="bubble">
-                      <div className="result-toolbar">
-                        <div className="d-flex gap-2 flex-wrap">
-                          <button className={`filter-chip ${resFilter.type === 'all' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'all' }))}>All</button>
-                          <button className={`filter-chip ${resFilter.type === 'attraction' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'attraction' }))}>🏝️ Attraction</button>
-                          <button className={`filter-chip ${resFilter.type === 'attraction_product' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'attraction_product' }))}>🎁 Attraction Product</button>
-                          <button className={`filter-chip ${resFilter.type === 'eatery' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'eatery' }))}>🍽️ Eatery</button>
-
-                          <span className="ms-1" style={{opacity:.6}}>Price:</span>
-                          <button className={`filter-chip ${resFilter.priceRange === 'all' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'all' }))}>All</button>
-                          <button className={`filter-chip ${resFilter.priceRange === 'lt2k' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'lt2k' }))}>Under ₹2k</button>
-                          <button className={`filter-chip ${resFilter.priceRange === '2to5' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: '2to5' }))}>₹2k–₹5k</button>
-                          <button className={`filter-chip ${resFilter.priceRange === '5to10' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: '5to10' }))}>₹5k–₹10k</button>
-                          <button className={`filter-chip ${resFilter.priceRange === 'gt10' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'gt10' }))}>₹10k+</button>
-                        </div>
-                        <div className="d-flex gap-2 ms-auto">
-                          <button className={`rating-chip ${resFilter.minRating === 0 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 0 }))}>All ratings</button>
-                          <button className={`rating-chip ${resFilter.minRating === 4 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4 }))}>4+</button>
-                          <button className={`rating-chip ${resFilter.minRating === 4.5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4.5 }))}>4.5+</button>
-                          <button className={`rating-chip ${resFilter.minRating === 5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 5 }))}>5</button>
-
-                        </div>
-                      </div>
+                      {(() => {
+                        const rows = Array.isArray(m.results) ? m.results : []
+                        const hasPrice = rows.some((x) => Number.isFinite(x.numericPrice) || Number.isFinite(priceToNumber(x.price)))
+                        const hasRating = rows.some((x) => parseFloat(x.rating || '0') > 0)
+                        const tset = new Set(rows.map((x) => (x.type || '').toLowerCase().includes('eatery') ? 'eatery' : (x.type || '').toLowerCase().includes('product') ? 'attraction_product' : (x.type || '').toLowerCase().includes('attraction') ? 'attraction' : null).filter(Boolean))
+                        const showType = tset.has('eatery') && tset.has('attraction') && tset.has('attraction_product')
+                        if (!(showType || hasPrice || hasRating)) return null
+                        return (
+                          <div className="result-toolbar">
+                            <div className="d-flex gap-2 flex-wrap">
+                              {showType && (
+                                <>
+                                  <button className={`filter-chip ${resFilter.type === 'all' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'all' }))}>All</button>
+                                  <button className={`filter-chip ${resFilter.type === 'attraction' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'attraction' }))}>🏝️ Attraction</button>
+                                  <button className={`filter-chip ${resFilter.type === 'attraction_product' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'attraction_product' }))}>🎁 Attraction Product</button>
+                                  <button className={`filter-chip ${resFilter.type === 'eatery' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'eatery' }))}>🍽️ Eatery</button>
+                                </>
+                              )}
+                              {hasPrice && (
+                                <>
+                                  <span className="ms-1" style={{opacity:.6}}>Price:</span>
+                                  <button className={`filter-chip ${resFilter.priceRange === 'all' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'all' }))}>All</button>
+                                  <button className={`filter-chip ${resFilter.priceRange === 'lt2k' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'lt2k' }))}>Under ₹2k</button>
+                                  <button className={`filter-chip ${resFilter.priceRange === '2to5' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: '2to5' }))}>₹2k–₹5k</button>
+                                  <button className={`filter-chip ${resFilter.priceRange === '5to10' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: '5to10' }))}>₹5k–₹10k</button>
+                                  <button className={`filter-chip ${resFilter.priceRange === 'gt10' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'gt10' }))}>₹10k+</button>
+                                </>
+                              )}
+                            </div>
+                            {hasRating && (
+                              <div className="d-flex gap-2 ms-auto">
+                                <button className={`rating-chip ${resFilter.minRating === 0 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 0 }))}>All ratings</button>
+                                <button className={`rating-chip ${resFilter.minRating === 4 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4 }))}>4+</button>
+                                <button className={`rating-chip ${resFilter.minRating === 4.5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4.5 }))}>4.5+</button>
+                                <button className={`rating-chip ${resFilter.minRating === 5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 5 }))}>5</button>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })()}
 
                       <div className="result-grid">
                         {m.results
