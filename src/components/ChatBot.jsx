@@ -129,7 +129,7 @@ export default function ChatBot({
   const [typing, setTyping] = useState(false)
   const containerRef = useRef(null)
   const sessionIdRef = useRef(null)
-  const [resFilter, setResFilter] = useState({ type: 'all', minRating: 0, priceRange: 'all', sort: 'relevance' })
+  const [resFilter, setResFilter] = useState({ type: 'all', minRating: 0, priceRange: 'all' })
 
   useEffect(() => {
     sessionIdRef.current = getSessionId()
@@ -435,10 +435,6 @@ export default function ChatBot({
                           <button className={`rating-chip ${resFilter.minRating === 4.5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4.5 }))}>4.5+</button>
                           <button className={`rating-chip ${resFilter.minRating === 5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 5 }))}>5</button>
 
-                          <span className="ms-1" style={{opacity:.6}}>Sort:</span>
-                          <button className={`rating-chip ${resFilter.sort === 'relevance' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, sort: 'relevance' }))}>Relevance</button>
-                          <button className={`rating-chip ${resFilter.sort === 'price_asc' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, sort: 'price_asc' }))}>Price ↑</button>
-                          <button className={`rating-chip ${resFilter.sort === 'price_desc' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, sort: 'price_desc' }))}>Price ↓</button>
                         </div>
                       </div>
 
@@ -455,11 +451,6 @@ export default function ChatBot({
                             if (resFilter.priceRange === '5to10') return p > 5000 && p <= 10000
                             if (resFilter.priceRange === 'gt10') return p > 10000
                             return true
-                          })
-                          ?.sort((a,b) => {
-                            if (resFilter.sort === 'price_asc') return (a.numericPrice||Infinity) - (b.numericPrice||Infinity)
-                            if (resFilter.sort === 'price_desc') return (b.numericPrice||0) - (a.numericPrice||0)
-                            return 0
                           })
                           ?.map((r) => {
                             const rating = parseFloat(r.rating || '0')
