@@ -130,6 +130,9 @@ export default function ChatBot({
   const containerRef = useRef(null)
   const sessionIdRef = useRef(null)
   const [resFilter, setResFilter] = useState({ type: 'all', minRating: 0, priceRange: 'all' })
+  const [resPage, setResPage] = useState(1)
+  const [gridCols, setGridCols] = useState(0)
+  const gridRef = useRef(null)
 
   useEffect(() => {
     sessionIdRef.current = getSessionId()
