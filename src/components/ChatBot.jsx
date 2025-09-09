@@ -166,6 +166,26 @@ export default function ChatBot({
   }, [messages, typing])
 
   useEffect(() => {
+    setResPage(1)
+  }, [resFilter, messages])
+
+  useEffect(() => {
+    function computeCols() {
+      const el = gridRef.current
+      if (!el) return
+      const w = el.clientWidth || 0
+      const min = 180
+      const cols = Math.max(1, Math.floor(w / min))
+      setGridCols(cols)
+    }
+    computeCols()
+    const onResize = () => computeCols()
+    window.addEventListener('resize', onResize)
+    const t = setTimeout(computeCols, 0)
+    return () => { window.removeEventListener('resize', onResize); clearTimeout(t) }
+  }, [])
+
+  useEffect(() => {
     if (isOpen) scrollToBottom(false)
   }, [isOpen])
 
