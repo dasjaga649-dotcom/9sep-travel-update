@@ -22,6 +22,13 @@ function getSessionId() {
   }
 }
 
+function priceToNumber(val) {
+  if (!val || typeof val !== 'string') return NaN
+  const cleaned = val.replace(/[^0-9.]/g, '')
+  const n = parseFloat(cleaned)
+  return Number.isFinite(n) ? n : NaN
+}
+
 async function postChat({ sessionId, userPrompt }) {
   const endpoint = (import.meta?.env?.VITE_CHAT_API || '/api/chat')
   const res = await fetch(endpoint, {
@@ -59,7 +66,7 @@ export default function ChatBot({
   const [typing, setTyping] = useState(false)
   const containerRef = useRef(null)
   const sessionIdRef = useRef(null)
-  const [resFilter, setResFilter] = useState({ type: 'all', minRating: 0 })
+  const [resFilter, setResFilter] = useState({ type: 'all', minRating: 0, priceRange: 'all', sort: 'relevance' })
 
   useEffect(() => {
     sessionIdRef.current = getSessionId()
@@ -135,6 +142,7 @@ export default function ChatBot({
           type: item.type || 'item',
           title: item.name || 'Untitled',
           price: item.price || '',
+          numericPrice: priceToNumber(item.price || ''),
           rating: item.rating || '',
           image: Array.isArray(item.imagelinks) && item.imagelinks[0] ? item.imagelinks[0] : '',
           link: item.link || '',
@@ -238,6 +246,7 @@ export default function ChatBot({
         .badge { position: absolute; top: .5rem; padding: .25rem .45rem; border-radius: 9999px; background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px) }
         .badge.rating { left: .5rem; display: inline-flex; align-items: center; gap: .25rem }
         .badge.type { right: .5rem }
+        .badge.price { left: .5rem; bottom: .5rem; top: auto }
         .overlay { position: absolute; inset: auto 0 0 0; padding: .75rem; background: linear-gradient(180deg, rgba(0,0,0,.0) 0%, rgba(0,0,0,.65) 45%, rgba(0,0,0,.85) 100%); color: #fff; transform: translateY(40%); transition: transform .2s ease }
         .trip-card:hover .overlay { transform: translateY(0) }
         .overlay-title { font-weight: 700; font-size: .95rem }
@@ -340,12 +349,24 @@ export default function ChatBot({
                           <button className={`filter-chip ${resFilter.type === 'attraction' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'attraction' }))}>🏝️ Attraction</button>
                           <button className={`filter-chip ${resFilter.type === 'attraction_product' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'attraction_product' }))}>🎁 Attraction Product</button>
                           <button className={`filter-chip ${resFilter.type === 'eatery' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, type: 'eatery' }))}>🍽️ Eatery</button>
+
+                          <span className="ms-1" style={{opacity:.6}}>Price:</span>
+                          <button className={`filter-chip ${resFilter.priceRange === 'all' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'all' }))}>All</button>
+                          <button className={`filter-chip ${resFilter.priceRange === 'lt2k' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'lt2k' }))}>Under ₹2k</button>
+                          <button className={`filter-chip ${resFilter.priceRange === '2to5' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: '2to5' }))}>₹2k–₹5k</button>
+                          <button className={`filter-chip ${resFilter.priceRange === '5to10' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: '5to10' }))}>₹5k–₹10k</button>
+                          <button className={`filter-chip ${resFilter.priceRange === 'gt10' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, priceRange: 'gt10' }))}>₹10k+</button>
                         </div>
                         <div className="d-flex gap-2 ms-auto">
                           <button className={`rating-chip ${resFilter.minRating === 0 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 0 }))}>All ratings</button>
                           <button className={`rating-chip ${resFilter.minRating === 4 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4 }))}>4+</button>
                           <button className={`rating-chip ${resFilter.minRating === 4.5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 4.5 }))}>4.5+</button>
                           <button className={`rating-chip ${resFilter.minRating === 5 ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, minRating: 5 }))}>5</button>
+
+                          <span className="ms-1" style={{opacity:.6}}>Sort:</span>
+                          <button className={`rating-chip ${resFilter.sort === 'relevance' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, sort: 'relevance' }))}>Relevance</button>
+                          <button className={`rating-chip ${resFilter.sort === 'price_asc' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, sort: 'price_asc' }))}>Price ↑</button>
+                          <button className={`rating-chip ${resFilter.sort === 'price_desc' ? 'active' : ''}`} onClick={() => setResFilter((f) => ({ ...f, sort: 'price_desc' }))}>Price ↓</button>
                         </div>
                       </div>
 
@@ -353,6 +374,21 @@ export default function ChatBot({
                         {m.results
                           ?.filter((r) => (resFilter.type === 'all' ? true : (r.type || '').toLowerCase().includes(resFilter.type)))
                           ?.filter((r) => (parseFloat(r.rating || '0') >= resFilter.minRating))
+                          ?.filter((r) => {
+                            const p = r.numericPrice
+                            if (resFilter.priceRange === 'all') return true
+                            if (!Number.isFinite(p)) return false
+                            if (resFilter.priceRange === 'lt2k') return p < 2000
+                            if (resFilter.priceRange === '2to5') return p >= 2000 && p <= 5000
+                            if (resFilter.priceRange === '5to10') return p > 5000 && p <= 10000
+                            if (resFilter.priceRange === 'gt10') return p > 10000
+                            return true
+                          })
+                          ?.sort((a,b) => {
+                            if (resFilter.sort === 'price_asc') return (a.numericPrice||Infinity) - (b.numericPrice||Infinity)
+                            if (resFilter.sort === 'price_desc') return (b.numericPrice||0) - (a.numericPrice||0)
+                            return 0
+                          })
                           ?.map((r) => {
                             const rating = parseFloat(r.rating || '0')
                             const type = (r.type || '').toLowerCase()
@@ -367,6 +403,9 @@ export default function ChatBot({
                                   <span>{Number.isFinite(rating) && rating > 0 ? rating.toFixed(1) : 'N/A'}</span>
                                 </div>
                                 <div className="badge type">{emblem}</div>
+                                {Number.isFinite(r.numericPrice) ? (
+                                  <div className="badge price">₹ {Math.round(r.numericPrice).toLocaleString('en-IN')}</div>
+                                ) : null}
                                 <div className="overlay">
                                   <div className="overlay-title">{r.title}</div>
                                   {r.location ? <div className="overlay-desc">{r.location}</div> : null}
