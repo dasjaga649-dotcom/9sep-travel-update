@@ -30,10 +30,8 @@ async function postChat({ sessionId, userPrompt }) {
     body: JSON.stringify({ sessionId, userPrompt }),
   })
   if (!res.ok) throw new Error('Bad response')
-  const data = await res.json().catch(() => null)
-  if (data && typeof data.text === 'string') return data.text
-  if (typeof data === 'string') return data
-  return 'Sorry, I could not understand the server response.'
+  const data = await res.json()
+  return data
 }
 
 export default function ChatBot({
@@ -126,8 +124,23 @@ export default function ChatBot({
   async function sendToBackend(text) {
     setTyping(true)
     try {
-      const reply = await postChat({ sessionId: sessionIdRef.current || getSessionId(), userPrompt: text })
-      pushBotMessage({ type: 'text', text: reply })
+      const data = await postChat({ sessionId: sessionIdRef.current || getSessionId(), userPrompt: text })
+      if (data && typeof data.text === 'string' && data.text.trim()) {
+        pushBotMessage({ type: 'text', text: data.text })
+      }
+      if (Array.isArray(data?.dbData) && data.dbData.length) {
+        const results = data.dbData.map((item) => ({
+          id: item.attraction_id || uid(),
+          type: item.type || 'item',
+          title: item.name || 'Untitled',
+          price: item.price || '',
+          rating: item.rating || '',
+          image: Array.isArray(item.imagelinks) && item.imagelinks[0] ? item.imagelinks[0] : '',
+          link: item.link || '',
+          ctaLabel: 'View',
+        }))
+        pushBotMessage({ type: 'results', results })
+      }
     } catch (err) {
       pushBotMessage({
         type: 'text',
@@ -303,14 +316,23 @@ export default function ChatBot({
                           <div key={r.id} className="col-12">
                             <div className="result-card">
                               <div className="row g-0">
-                                <div className="col-4">
-                                  <img src={r.image} alt={r.title} className="img-fluid h-100 object-fit-cover" onLoad={() => scrollToBottom(true)} />
-                                </div>
-                                <div className="col-8">
+                                {r.image ? (
+                                  <div className="col-4">
+                                    <img src={r.image} alt={r.title} className="img-fluid h-100 object-fit-cover" onLoad={() => scrollToBottom(true)} />
+                                  </div>
+                                ) : null}
+                                <div className={r.image ? 'col-8' : 'col-12'}>
                                   <div className="p-2">
                                     <div className="result-title">{r.title}</div>
-                                    <div className="result-price mt-1">{r.price}</div>
-                                    <div className="mt-2"><button className="cta">{r.ctaLabel || 'Book Now'}</button></div>
+                                    {r.rating ? <div className="result-price mt-1">Rating: {r.rating}</div> : null}
+                                    {r.price ? <div className="result-price mt-1">{r.price}</div> : null}
+                                    <div className="mt-2">
+                                      {r.link ? (
+                                        <a href={r.link} target="_blank" rel="noreferrer" className="cta">{r.ctaLabel || 'View'}</a>
+                                      ) : (
+                                        <button className="cta">{r.ctaLabel || 'View'}</button>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
                               </div>
